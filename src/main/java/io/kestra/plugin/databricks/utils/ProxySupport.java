@@ -1,5 +1,6 @@
 package io.kestra.plugin.databricks.utils;
 
+import java.io.IOException;
 import java.net.Proxy;
 import java.util.Locale;
 import java.util.Properties;
@@ -9,6 +10,8 @@ import com.databricks.sdk.core.DatabricksException;
 import com.databricks.sdk.core.ProxyConfig;
 import com.databricks.sdk.core.commons.CommonsHttpClient;
 import com.databricks.sdk.core.http.HttpClient;
+import com.databricks.sdk.core.http.Request;
+import com.databricks.sdk.core.http.Response;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.http.client.configurations.ProxyConfiguration;
@@ -94,10 +97,30 @@ public final class ProxySupport {
             proxyConfig.setUsername(proxy.username()).setPassword(proxy.password());
         }
 
-        return new CommonsHttpClient.Builder()
+        var delegate = new CommonsHttpClient.Builder()
             .withDatabricksConfig(cfg)
             .withProxyConfig(proxyConfig)
             .build();
+        return new ProxyAuthCheckingClient(delegate, proxy);
+    }
+
+    /**
+     * Turns a 407 from the proxy into an actionable error. A {@link DatabricksException} (unchecked, not an
+     * {@code IOException}/{@code DatabricksError}) is used on purpose: the SDK retries IO failures and retriable
+     * API errors, but lets other runtime exceptions propagate immediately, so a wrong password fails fast.
+     */
+    private record ProxyAuthCheckingClient(HttpClient delegate, Resolved proxy) implements HttpClient {
+        @Override
+        public Response execute(Request request) throws IOException {
+            var response = delegate.execute(request);
+            if (response.getStatusCode() == 407) {
+                throw new DatabricksException(
+                    "Proxy authentication failed (HTTP 407 Proxy Authentication Required) at " + proxy.host() + ":" + proxy.port()
+                        + ": check proxy.username and proxy.password"
+                );
+            }
+            return response;
+        }
     }
 
     /**

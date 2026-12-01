@@ -61,7 +61,10 @@ class ProxiedSdkClientTest {
             var client = task.workspaceClient(runContextFactory.of());
 
             var e = assertThrows(Exception.class, () -> client.currentUser().me(new com.databricks.sdk.service.iam.MeRequest()));
-            assertThat(String.valueOf(e.getMessage()), not(containsString("wrong-password-123")));
+            assertThat(e.getMessage(), containsString("Proxy authentication failed (HTTP 407"));
+            assertThat(e.getMessage(), containsString("127.0.0.1:" + proxy.port()));
+            assertThat(e.getMessage(), containsString("check proxy.username and proxy.password"));
+            assertThat(e.getMessage(), not(containsString("wrong-password-123")));
             assertThat(proxy.authenticated().size(), is(0));
         }
     }
