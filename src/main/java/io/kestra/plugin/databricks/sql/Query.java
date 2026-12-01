@@ -20,10 +20,10 @@ import com.databricks.client.jdbc.Driver;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
 import io.kestra.core.models.annotations.Plugin;
-import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.property.Property;
@@ -136,7 +136,7 @@ public class Query extends Task implements RunnableTask<Query.Output> {
     @PluginProperty(group = "advanced")
     private Property<Map<String, String>> properties;
 
-    @Schema(title = "HTTP proxy", description = ProxySupport.DESCRIPTION)
+    @Schema(title = "HTTP proxy", description = ProxySupport.JDBC_DESCRIPTION)
     @PluginProperty(group = "advanced")
     private ProxyConfiguration proxy;
 

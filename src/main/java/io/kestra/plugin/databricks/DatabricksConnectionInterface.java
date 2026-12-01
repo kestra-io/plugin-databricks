@@ -4,8 +4,8 @@ import com.databricks.sdk.WorkspaceClient;
 import com.databricks.sdk.core.ConfigLoader;
 import com.databricks.sdk.core.DatabricksConfig;
 
-import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.databricks.utils.ProxySupport;

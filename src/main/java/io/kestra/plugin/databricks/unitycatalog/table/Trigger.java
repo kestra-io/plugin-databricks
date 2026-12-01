@@ -10,9 +10,9 @@ import java.util.Optional;
 
 import com.databricks.sdk.service.catalog.ListTablesRequest;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
-import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.conditions.ConditionContext;
 import io.kestra.core.models.executions.Execution;
@@ -101,7 +101,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(dynamic = true, group = "connection")
     private AbstractTask.AuthenticationConfig authentication;
 
-    @Schema(title = "HTTP proxy", description = ProxySupport.DESCRIPTION)
+    @Schema(title = "HTTP proxy", description = ProxySupport.SDK_DESCRIPTION)
     @PluginProperty(group = "advanced")
     private ProxyConfiguration proxy;
 

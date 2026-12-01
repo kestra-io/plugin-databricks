@@ -106,7 +106,7 @@ public interface LakebaseConnectionInterface {
     @PluginProperty(group = "connection", secret = true)
     Property<String> getSslKeyPassword();
 
-    @Schema(title = "HTTP proxy", description = ProxySupport.DESCRIPTION + " For Lakebase it applies to the Databricks API calls (OAuth token and endpoint lookup) only, not to the PostgreSQL connection.")
+    @Schema(title = "HTTP proxy", description = ProxySupport.LAKEBASE_DESCRIPTION)
     @PluginProperty(group = "advanced")
     ProxyConfiguration getProxy();
 

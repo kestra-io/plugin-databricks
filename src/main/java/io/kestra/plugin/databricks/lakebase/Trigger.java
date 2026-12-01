@@ -4,9 +4,9 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
-import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.conditions.ConditionContext;
 import io.kestra.core.models.executions.Execution;
@@ -172,7 +172,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @PluginProperty(group = "connection", secret = true)
     private Property<String> sslKeyPassword;
 
-    @Schema(title = "HTTP proxy", description = ProxySupport.DESCRIPTION + " For Lakebase it applies to the Databricks API calls (OAuth token and endpoint lookup) only, not to the PostgreSQL connection.")
+    @Schema(title = "HTTP proxy", description = ProxySupport.LAKEBASE_DESCRIPTION)
     @PluginProperty(group = "advanced")
     private ProxyConfiguration proxy;
 

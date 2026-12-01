@@ -6,6 +6,21 @@ Run jobs, manage clusters, execute SQL, ask Genie, govern Unity Catalog, and mov
 
 Set `host` to your Databricks workspace URL and configure `authentication` with the appropriate credential type. For personal access token auth, set `authentication.token`. For OAuth M2M, set `authentication.clientId` and `authentication.clientSecret`. For Azure-hosted workspaces, use `authentication.azureClientId`, `authentication.azureClientSecret`, and `authentication.azureTenantId`. Alternatively, point `configFile` to a Databricks CLI configuration file. Store all secrets in [secrets](https://kestra.io/docs/concepts/secret) and set connection properties on each task.
 
+## Proxy
+
+Tasks and triggers that call the Databricks API or the SQL warehouse accept an optional `proxy` property. Set `type: HTTP` explicitly (the default `DIRECT` is rejected when an `address` is set), plus `address` and `port`. Add `username` and `password` for Basic proxy authentication and keep the password in a [secret](https://kestra.io/docs/concepts/secret).
+
+```yaml
+proxy:
+  type: HTTP
+  address: proxy.example.com
+  port: 3128
+  username: kestra
+  password: "{{ secret('PROXY_PASSWORD') }}"
+```
+
+Only HTTP proxies with Basic authentication are supported. Not proxied: the Lakebase PostgreSQL connection (only its Databricks API calls are), Google Cloud authentication, the CLI-based authentication types (`azure-cli`, `databricks-cli`), and the CLI tasks (`cli.DatabricksCLI`, `cli.DatabricksSQLCLI`), which read `HTTPS_PROXY` from `env` instead.
+
 ## Tasks
 
 `job.CreateJob` creates a Databricks job — set `jobName` and `jobTasks` (a list of task settings). `job.SubmitRun` submits a one-off run without creating a persistent job — set `runName` and `runTasks`. Both accept `waitForCompletion` to block until the run finishes. Each task entry supports multiple execution types: `NotebookTaskSetting` (`notebookPath`), `SparkPythonTaskSetting` (`pythonFile`), `SparkJarTaskSetting` (`jarUri`, `mainClassName`), `PythonWheelTaskSetting`, `PipelineTaskSetting` (`pipelineId`), and `RunJobTaskSetting` (`jobId`); `SqlTaskSetting` (`warehouseId`, `queryId`) and `DbtTaskSetting` (`commands`, `warehouseId`) are available on `CreateJob` only. Attach libraries to any task via a `libraries` list (JAR, PyPI, Maven, CRAN, wheel, or egg).

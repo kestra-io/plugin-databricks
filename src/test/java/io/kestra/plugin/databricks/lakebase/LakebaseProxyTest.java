@@ -8,6 +8,7 @@ import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.plugin.databricks.AuthProxyServer;
 
 import jakarta.inject.Inject;
@@ -38,7 +39,7 @@ class LakebaseProxyTest {
             return "{\"status\":{\"hosts\":{\"host\":\"lakebase.internal\"}}}";
         })) {
             var task = Query.builder()
-                .id("q")
+                .id(IdUtils.create())
                 .type(Query.class.getName())
                 .workspaceHost(Property.ofValue("http://databricks.test"))
                 .clientId(Property.ofValue("client"))

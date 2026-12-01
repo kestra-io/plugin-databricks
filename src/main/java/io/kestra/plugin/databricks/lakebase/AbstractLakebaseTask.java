@@ -119,7 +119,7 @@ public abstract class AbstractLakebaseTask extends Task implements LakebaseConne
     @PluginProperty(group = "connection", secret = true)
     protected Property<String> sslKeyPassword;
 
-    @Schema(title = "HTTP proxy", description = ProxySupport.DESCRIPTION + " For Lakebase it applies to the Databricks API calls (OAuth token and endpoint lookup) only, not to the PostgreSQL connection.")
+    @Schema(title = "HTTP proxy", description = ProxySupport.LAKEBASE_DESCRIPTION)
     @PluginProperty(group = "advanced")
     protected ProxyConfiguration proxy;
 }

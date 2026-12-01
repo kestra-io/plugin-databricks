@@ -4,10 +4,13 @@ import java.net.Proxy;
 
 import org.junit.jupiter.api.Test;
 
+import com.databricks.sdk.service.iam.MeRequest;
+
 import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.plugin.databricks.cluster.CreateCluster;
 
 import jakarta.inject.Inject;
@@ -26,7 +29,7 @@ class ProxiedSdkClientTest {
 
     private CreateCluster task(int port, String password) {
         return CreateCluster.builder()
-            .id("create")
+            .id(IdUtils.create())
             .type(CreateCluster.class.getName())
             // not resolvable: only reachable through the proxy
             .host(Property.ofValue("http://databricks.test"))
@@ -49,7 +52,7 @@ class ProxiedSdkClientTest {
             var task = task(proxy.port(), AuthProxyServer.PASSWORD);
             var client = task.workspaceClient(runContextFactory.of());
 
-            assertThat(client.currentUser().me(new com.databricks.sdk.service.iam.MeRequest()).getUserName(), is("kestra"));
+            assertThat(client.currentUser().me(new MeRequest()).getUserName(), is("kestra"));
             assertThat(proxy.authenticated(), is(not(empty())));
         }
     }
@@ -60,7 +63,7 @@ class ProxiedSdkClientTest {
             var task = task(proxy.port(), "wrong-password-123");
             var client = task.workspaceClient(runContextFactory.of());
 
-            var e = assertThrows(Exception.class, () -> client.currentUser().me(new com.databricks.sdk.service.iam.MeRequest()));
+            var e = assertThrows(Exception.class, () -> client.currentUser().me(new MeRequest()));
             assertThat(e.getMessage(), containsString("Proxy authentication failed (HTTP 407"));
             assertThat(e.getMessage(), containsString("127.0.0.1:" + proxy.port()));
             assertThat(e.getMessage(), containsString("check proxy.username and proxy.password"));

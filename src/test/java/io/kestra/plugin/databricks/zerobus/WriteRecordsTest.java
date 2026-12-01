@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.google.common.base.Throwables;
 import com.sun.net.httpserver.HttpServer;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
@@ -27,6 +29,7 @@ import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.core.utils.TestsUtils;
 import io.kestra.plugin.databricks.AbstractTask.AuthenticationConfig;
+import io.kestra.plugin.databricks.AuthProxyServer;
 
 import jakarta.inject.Inject;
 
@@ -173,18 +176,18 @@ class WriteRecordsTest {
 
     @Test
     void ingestAndOAuthTokenGoThroughAuthenticatedProxy() throws Exception {
-        try (var proxy = new io.kestra.plugin.databricks.AuthProxyServer(uri -> uri.getPath().contains("oidc") ? "{\"access_token\":\"tok\",\"expires_in\":3600}" : "{}")) {
+        try (var proxy = new AuthProxyServer(uri -> uri.getPath().contains("oidc") ? "{\"access_token\":\"tok\",\"expires_in\":3600}" : "{}")) {
             var task = baseBuilder()
                 .host(Property.of("http://databricks.test"))
                 .endpoint(Property.of("http://databricks.test"))
                 .records(Property.of(List.of(Map.of("id", 1))))
                 .proxy(
-                    io.kestra.core.http.client.configurations.ProxyConfiguration.builder()
-                        .type(Property.ofValue(java.net.Proxy.Type.HTTP))
+                    ProxyConfiguration.builder()
+                        .type(Property.ofValue(Proxy.Type.HTTP))
                         .address(Property.ofValue("127.0.0.1"))
                         .port(Property.ofValue(proxy.port()))
-                        .username(Property.ofValue(io.kestra.plugin.databricks.AuthProxyServer.USERNAME))
-                        .password(Property.ofValue(io.kestra.plugin.databricks.AuthProxyServer.PASSWORD))
+                        .username(Property.ofValue(AuthProxyServer.USERNAME))
+                        .password(Property.ofValue(AuthProxyServer.PASSWORD))
                         .build()
                 )
                 .build();
@@ -192,7 +195,7 @@ class WriteRecordsTest {
             WriteRecords.Output output = task.run(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
 
             assertThat(output.getRecordsCount(), is(1L));
-            var uris = proxy.authenticated().stream().map(io.kestra.plugin.databricks.AuthProxyServer.Seen::uri).toList();
+            var uris = proxy.authenticated().stream().map(AuthProxyServer.Seen::uri).toList();
             assertTrue(uris.stream().anyMatch(u -> u.contains("/oidc/v1/token")));
             assertTrue(uris.stream().anyMatch(u -> u.contains("/insert")));
         }
@@ -203,7 +206,7 @@ class WriteRecordsTest {
         var task = baseBuilder()
             .records(Property.of(List.of(Map.of("id", 1))))
             .proxy(
-                io.kestra.core.http.client.configurations.ProxyConfiguration.builder()
+                ProxyConfiguration.builder()
                     .address(Property.ofValue("127.0.0.1"))
                     .port(Property.ofValue(3128))
                     .build()

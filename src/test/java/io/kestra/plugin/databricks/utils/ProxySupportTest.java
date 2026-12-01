@@ -108,13 +108,14 @@ class ProxySupportTest {
     @Test
     void explicitProxyReplacesUserProxyKeysCaseInsensitively() throws Exception {
         var props = new Properties();
-        props.putAll(Map.of("PROXYHOST", "evil", "useproxy", "0", "ProxyUid", "x", "cfproxypwd", "x", "HttpPath", "/sql"));
+        props.putAll(Map.of("PROXYHOST", "evil", "useproxy", "0", "ProxyUid", "x", "cfproxypwd", "x", "UseSystemProxy", "1", "HttpPath", "/sql"));
         ProxySupport.applyToJdbc(props, ProxySupport.render(runContextFactory.of(), http().build()));
 
         assertThat(props.containsKey("PROXYHOST"), is(false));
         assertThat(props.containsKey("useproxy"), is(false));
         assertThat(props.containsKey("ProxyUid"), is(false));
         assertThat(props.containsKey("cfproxypwd"), is(false));
+        assertThat(props.containsKey("UseSystemProxy"), is(false));
         assertThat(props.get("ProxyHost"), is("proxy.example.com"));
         assertThat(props.get("HttpPath"), is("/sql"));
     }

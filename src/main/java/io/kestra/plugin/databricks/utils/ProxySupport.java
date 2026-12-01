@@ -26,18 +26,26 @@ import io.kestra.core.runners.RunContext;
  * and never put in an exception message.
  */
 public final class ProxySupport {
-    public static final String DESCRIPTION = """
-        HTTP proxy used for every call made to Databricks, including OAuth token requests for the OAuth M2M and Azure authentication types.
-        `type` must be set to `HTTP`; `address` and `port` are required. `username` and `password` enable Basic proxy authentication and must be set together.
-        SOCKS, SPNEGO, and non-proxy host lists are not supported. Google Cloud authentication and the CLI-based authentication types (`azure-cli`, `databricks-cli`) do not use this proxy.
-        When set, it takes precedence over any proxy key passed in a task's JDBC `properties`.""";
+    private static final String COMMON_DESCRIPTION = """
+        HTTP proxy used for calls made to Databricks. `type` must be `HTTP`; `address` and `port` are required.
+        `username` and `password` enable Basic proxy authentication and must be set together.
+        SOCKS, SPNEGO, and non-proxy host lists are not supported.""";
+
+    public static final String SDK_DESCRIPTION = COMMON_DESCRIPTION + """
+
+        Also used for the OAuth M2M and Azure token requests. Google Cloud authentication and the CLI-based authentication types (`azure-cli`, `databricks-cli`) do not use this proxy.""";
+
+    public static final String JDBC_DESCRIPTION = COMMON_DESCRIPTION + """
+
+        Applied to both the JDBC connection and CloudFetch downloads. Takes precedence over any proxy key, including `UseSystemProxy`, set in `properties`.""";
+
+    public static final String LAKEBASE_DESCRIPTION = COMMON_DESCRIPTION + """
+
+        Applies to the Databricks API calls (OAuth M2M token and endpoint lookup) only, not to the PostgreSQL connection.""";
 
     private ProxySupport() {
     }
 
-    /**
-     * Rendered, validated proxy settings.
-     */
     public record Resolved(String host, int port, String username, String password) {
         public boolean authenticated() {
             return username != null;
@@ -49,39 +57,34 @@ public final class ProxySupport {
         }
     }
 
-    /**
-     * Renders and validates the proxy configuration.
-     *
-     * @return the resolved settings, or {@code null} when no proxy is configured
-     */
     public static Resolved render(RunContext runContext, ProxyConfiguration proxy) throws IllegalVariableEvaluationException {
         if (proxy == null) {
             return null;
         }
 
-        var type = runContext.render(proxy.getType()).as(Proxy.Type.class).orElse(Proxy.Type.DIRECT);
-        var address = runContext.render(proxy.getAddress()).as(String.class).filter(value -> !value.isBlank()).orElse(null);
-        var port = runContext.render(proxy.getPort()).as(Integer.class).orElse(null);
-        var username = runContext.render(proxy.getUsername()).as(String.class).filter(value -> !value.isBlank()).orElse(null);
-        var password = runContext.render(proxy.getPassword()).as(String.class).filter(value -> !value.isBlank()).orElse(null);
+        var rType = runContext.render(proxy.getType()).as(Proxy.Type.class).orElse(Proxy.Type.DIRECT);
+        var rAddress = runContext.render(proxy.getAddress()).as(String.class).filter(value -> !value.isBlank()).orElse(null);
+        var rPort = runContext.render(proxy.getPort()).as(Integer.class).orElse(null);
+        var rUsername = runContext.render(proxy.getUsername()).as(String.class).filter(value -> !value.isBlank()).orElse(null);
+        var rPassword = runContext.render(proxy.getPassword()).as(String.class).filter(value -> !value.isBlank()).orElse(null);
 
-        if (address == null && port == null && username == null && password == null && type == Proxy.Type.DIRECT) {
+        if (rAddress == null && rPort == null && rUsername == null && rPassword == null && rType == Proxy.Type.DIRECT) {
             return null;
         }
-        if (address == null) {
+        if (rAddress == null) {
             throw new IllegalArgumentException("proxy.address is required when a proxy is configured");
         }
-        if (type != Proxy.Type.HTTP) {
-            throw new IllegalArgumentException("proxy.type must be HTTP when proxy.address is set, got: " + type);
+        if (rType != Proxy.Type.HTTP) {
+            throw new IllegalArgumentException("proxy.type must be HTTP when proxy.address is set, got: " + rType);
         }
-        if (port == null) {
+        if (rPort == null) {
             throw new IllegalArgumentException("proxy.port is required when a proxy is configured");
         }
-        if ((username == null) != (password == null)) {
+        if ((rUsername == null) != (rPassword == null)) {
             throw new IllegalArgumentException("proxy.username and proxy.password must be set together");
         }
 
-        return new Resolved(address, port, username, password);
+        return new Resolved(rAddress, rPort, rUsername, rPassword);
     }
 
     /**
@@ -123,9 +126,6 @@ public final class ProxySupport {
         }
     }
 
-    /**
-     * Sets the proxy on the cfg if one is configured; no-op otherwise.
-     */
     public static void applyToSdk(RunContext runContext, ProxyConfiguration proxy, DatabricksConfig cfg) throws IllegalVariableEvaluationException {
         var resolved = render(runContext, proxy);
         if (resolved != null) {
@@ -160,7 +160,7 @@ public final class ProxySupport {
 
     private static boolean isProxyKey(String key) {
         var lower = key.toLowerCase(Locale.ROOT);
-        return lower.equals("useproxy") || lower.equals("usecfproxy")
+        return lower.equals("useproxy") || lower.equals("usecfproxy") || lower.equals("usesystemproxy")
             || lower.startsWith("proxy") || lower.startsWith("cfproxy");
     }
 }
