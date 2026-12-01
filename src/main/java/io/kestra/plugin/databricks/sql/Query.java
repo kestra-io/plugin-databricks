@@ -23,6 +23,7 @@ import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
 import io.kestra.core.models.annotations.Plugin;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.property.Property;
@@ -31,6 +32,7 @@ import io.kestra.core.models.tasks.Task;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.core.utils.Rethrow;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -64,6 +66,28 @@ import lombok.experimental.SuperBuilder;
                     accessToken: "{{ secret('DATABRICKS_TOKEN') }}"
                     host: <your-host>
                     httpPath: <your-httpPath>
+                    sql: SELECT 1
+                """
+        ),
+        @Example(
+            title = "Run a query through an authenticated HTTP proxy.",
+            full = true,
+            code = """
+                id: databricks_sql_query_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: sql_query
+                    type: io.kestra.plugin.databricks.sql.Query
+                    accessToken: "{{ secret('DATABRICKS_TOKEN') }}"
+                    host: <your-host>
+                    httpPath: <your-httpPath>
+                    proxy:
+                      type: HTTP
+                      address: proxy.example.com
+                      port: 3128
+                      username: kestra
+                      password: "{{ secret('PROXY_PASSWORD') }}"
                     sql: SELECT 1
                 """
         )
@@ -112,6 +136,10 @@ public class Query extends Task implements RunnableTask<Query.Output> {
     @PluginProperty(group = "advanced")
     private Property<Map<String, String>> properties;
 
+    @Schema(title = "HTTP proxy", description = ProxySupport.DESCRIPTION)
+    @PluginProperty(group = "advanced")
+    private ProxyConfiguration proxy;
+
     @NotNull
     @Schema(title = "SQL query to execute", description = "SQL text rendered with Flow variables before execution")
     @PluginProperty(group = "main")
@@ -143,6 +171,8 @@ public class Query extends Task implements RunnableTask<Query.Output> {
         if (!propertiesValue.isEmpty()) {
             props.putAll(propertiesValue);
         }
+        // explicit proxy wins over proxy keys from `properties`; credentials stay out of the (logged) URL
+        ProxySupport.applyToJdbc(props, ProxySupport.render(runContext, proxy));
 
         runContext.logger().debug("Using JDBC URL: {}", url);
 

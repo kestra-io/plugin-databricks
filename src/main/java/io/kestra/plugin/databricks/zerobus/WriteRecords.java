@@ -22,6 +22,7 @@ import io.kestra.core.http.HttpRequest;
 import io.kestra.core.http.client.HttpClient;
 import io.kestra.core.http.client.HttpClientResponseException;
 import io.kestra.core.http.client.configurations.HttpConfiguration;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
 import io.kestra.core.models.annotations.Plugin;
@@ -32,6 +33,7 @@ import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.plugin.databricks.AbstractTask;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -204,6 +206,8 @@ public class WriteRecords extends AbstractTask implements RunnableTask<WriteReco
         var rHost = this.getHost() != null ? runContext.render(this.getHost()).as(String.class).orElse(null)
             : null;
         validateAuthentication(runContext, rWorkspaceId, rHost);
+        // fail fast on a misconfigured proxy (e.g. type left as DIRECT) rather than silently going direct
+        ProxySupport.render(runContext, this.getProxy());
 
         if (rEndpoint == null && rWorkspaceId == null) {
             throw new IllegalArgumentException("workspaceId is required when endpoint is not set.");
@@ -218,7 +222,7 @@ public class WriteRecords extends AbstractTask implements RunnableTask<WriteReco
         try (
             var httpClient = HttpClient.builder()
                 .runContext(runContext)
-                .configuration(HttpConfiguration.builder().build())
+                .configuration(HttpConfiguration.builder().proxy(this.getProxy()).build())
                 .build()
         ) {
 
@@ -419,7 +423,7 @@ public class WriteRecords extends AbstractTask implements RunnableTask<WriteReco
         var rClientId = runContext.render(getAuthentication().getClientId()).as(String.class).orElseThrow(() -> new IllegalArgumentException("clientId must be provided"));
         var rClientSecret = runContext.render(getAuthentication().getClientSecret()).as(String.class).orElseThrow(() -> new IllegalArgumentException("clientSecret must be provided"));
         var refreshed = fetchOAuthToken(
-            runContext, host, workspaceId, rClientId, rClientSecret, catalog, schema, table
+            runContext, getProxy(), host, workspaceId, rClientId, rClientSecret, catalog, schema, table
         );
         tokenHolder.update(refreshed.accessToken, refreshed.expiresIn);
     }
@@ -470,13 +474,13 @@ public class WriteRecords extends AbstractTask implements RunnableTask<WriteReco
         var rHost = runContext.render(this.getHost()).as(String.class).orElseThrow(() -> new IllegalArgumentException("host must be provided"));
 
         var oauthToken = fetchOAuthToken(
-            runContext, rHost, rWorkspaceId, rClientId, rClientSecret,
+            runContext, getProxy(), rHost, rWorkspaceId, rClientId, rClientSecret,
             rCatalog, rSchema, rTable
         );
         return new TokenHolder(oauthToken.accessToken, false, oauthToken.expiresIn);
     }
 
-    static OAuthToken fetchOAuthToken(RunContext runContext, String host, String workspaceId, String clientId, String clientSecret, String catalog, String schema, String table)
+    static OAuthToken fetchOAuthToken(RunContext runContext, ProxyConfiguration proxy, String host, String workspaceId, String clientId, String clientSecret, String catalog, String schema, String table)
         throws Exception {
         var cleanHost = host.endsWith("/") ? host.substring(0, host.length() - 1) : host;
         var tokenUrl = cleanHost + "/oidc/v1/token";
@@ -507,7 +511,7 @@ public class WriteRecords extends AbstractTask implements RunnableTask<WriteReco
         try (
             var httpClient = HttpClient.builder()
                 .runContext(runContext)
-                .configuration(HttpConfiguration.builder().build())
+                .configuration(HttpConfiguration.builder().proxy(proxy).build())
                 .build()
         ) {
 

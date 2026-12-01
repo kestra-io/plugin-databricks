@@ -172,6 +172,49 @@ class WriteRecordsTest {
     }
 
     @Test
+    void ingestAndOAuthTokenGoThroughAuthenticatedProxy() throws Exception {
+        try (var proxy = new io.kestra.plugin.databricks.AuthProxyServer(uri -> uri.getPath().contains("oidc") ? "{\"access_token\":\"tok\",\"expires_in\":3600}" : "{}")) {
+            var task = baseBuilder()
+                .host(Property.of("http://databricks.test"))
+                .endpoint(Property.of("http://databricks.test"))
+                .records(Property.of(List.of(Map.of("id", 1))))
+                .proxy(
+                    io.kestra.core.http.client.configurations.ProxyConfiguration.builder()
+                        .type(Property.ofValue(java.net.Proxy.Type.HTTP))
+                        .address(Property.ofValue("127.0.0.1"))
+                        .port(Property.ofValue(proxy.port()))
+                        .username(Property.ofValue(io.kestra.plugin.databricks.AuthProxyServer.USERNAME))
+                        .password(Property.ofValue(io.kestra.plugin.databricks.AuthProxyServer.PASSWORD))
+                        .build()
+                )
+                .build();
+
+            WriteRecords.Output output = task.run(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
+
+            assertThat(output.getRecordsCount(), is(1L));
+            var uris = proxy.authenticated().stream().map(io.kestra.plugin.databricks.AuthProxyServer.Seen::uri).toList();
+            assertTrue(uris.stream().anyMatch(u -> u.contains("/oidc/v1/token")));
+            assertTrue(uris.stream().anyMatch(u -> u.contains("/insert")));
+        }
+    }
+
+    @Test
+    void proxyWithoutHttpTypeIsRejected() {
+        var task = baseBuilder()
+            .records(Property.of(List.of(Map.of("id", 1))))
+            .proxy(
+                io.kestra.core.http.client.configurations.ProxyConfiguration.builder()
+                    .address(Property.ofValue("127.0.0.1"))
+                    .port(Property.ofValue(3128))
+                    .build()
+            )
+            .build();
+
+        var e = assertThrows(IllegalArgumentException.class, () -> task.run(TestsUtils.mockRunContext(runContextFactory, task, Map.of())));
+        assertThat(e.getMessage(), containsString("proxy.type must be HTTP"));
+    }
+
+    @Test
     void inlineRecordsSendsJsonArrayAndReturnsCount() throws Exception {
         RunContext runContext = TestsUtils.mockRunContext(runContextFactory, buildTask(), Map.of());
         WriteRecords task = baseBuilder()
