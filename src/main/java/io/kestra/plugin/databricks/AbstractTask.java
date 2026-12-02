@@ -47,7 +47,7 @@ public abstract class AbstractTask extends Task implements DatabricksConnectionI
     private AuthenticationConfig authentication;
 
     @Schema(title = "HTTP proxy", description = ProxySupport.SDK_DESCRIPTION)
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     private ProxyConfiguration proxy;
 
     @Builder

@@ -126,7 +126,7 @@ public class Trigger extends AbstractTrigger
     private AbstractTask.AuthenticationConfig authentication;
 
     @Schema(title = "HTTP proxy", description = ProxySupport.SDK_DESCRIPTION)
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     private ProxyConfiguration proxy;
 
     @Schema(

@@ -137,7 +137,7 @@ public class Query extends Task implements RunnableTask<Query.Output> {
     private Property<Map<String, String>> properties;
 
     @Schema(title = "HTTP proxy", description = ProxySupport.JDBC_DESCRIPTION)
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     private ProxyConfiguration proxy;
 
     @NotNull
