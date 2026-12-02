@@ -91,7 +91,7 @@ public final class ProxySupport {
      * Builds a Databricks SDK HTTP client going through the proxy. It must be set on the config
      * before the {@code WorkspaceClient} is created so credential providers (OAuth M2M, Azure) reuse it.
      */
-    public static HttpClient toSdkHttpClient(DatabricksConfig cfg, Resolved proxy) {
+    private static HttpClient toSdkHttpClient(DatabricksConfig cfg, Resolved proxy) {
         var proxyConfig = new ProxyConfig()
             .setHost(proxy.host())
             .setPort(proxy.port())
@@ -117,6 +117,11 @@ public final class ProxySupport {
         public Response execute(Request request) throws IOException {
             var response = delegate.execute(request);
             if (response.getStatusCode() == 407) {
+                // release the pooled connection, a streamed response would otherwise keep it
+                var body = response.getBody();
+                if (body != null) {
+                    body.close();
+                }
                 throw new DatabricksException(
                     "Proxy authentication failed (HTTP 407 Proxy Authentication Required) at " + proxy.host() + ":" + proxy.port()
                         + ": check proxy.username and proxy.password"

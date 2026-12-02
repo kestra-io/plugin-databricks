@@ -178,9 +178,9 @@ class WriteRecordsTest {
     void ingestAndOAuthTokenGoThroughAuthenticatedProxy() throws Exception {
         try (var proxy = new AuthProxyServer(uri -> uri.getPath().contains("oidc") ? "{\"access_token\":\"tok\",\"expires_in\":3600}" : "{}")) {
             var task = baseBuilder()
-                .host(Property.of("http://databricks.test"))
-                .endpoint(Property.of("http://databricks.test"))
-                .records(Property.of(List.of(Map.of("id", 1))))
+                .host(Property.ofValue("http://databricks.test"))
+                .endpoint(Property.ofValue("http://databricks.test"))
+                .records(Property.ofValue(List.of(Map.of("id", 1))))
                 .proxy(
                     ProxyConfiguration.builder()
                         .type(Property.ofValue(Proxy.Type.HTTP))
@@ -192,7 +192,7 @@ class WriteRecordsTest {
                 )
                 .build();
 
-            WriteRecords.Output output = task.run(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
+            var output = task.run(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
 
             assertThat(output.getRecordsCount(), is(1L));
             var uris = proxy.authenticated().stream().map(AuthProxyServer.Seen::uri).toList();
@@ -204,7 +204,7 @@ class WriteRecordsTest {
     @Test
     void proxyWithoutHttpTypeIsRejected() {
         var task = baseBuilder()
-            .records(Property.of(List.of(Map.of("id", 1))))
+            .records(Property.ofValue(List.of(Map.of("id", 1))))
             .proxy(
                 ProxyConfiguration.builder()
                     .address(Property.ofValue("127.0.0.1"))

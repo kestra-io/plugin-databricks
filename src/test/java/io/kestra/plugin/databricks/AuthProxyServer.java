@@ -60,7 +60,6 @@ public class AuthProxyServer implements AutoCloseable {
         return server.getAddress().getPort();
     }
 
-    /** Requests that carried the right credentials and were let through. */
     public List<Seen> authenticated() {
         return requests.stream().filter(r -> expected.equals(r.proxyAuthorization())).toList();
     }
