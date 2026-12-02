@@ -173,7 +173,7 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     private Property<String> sslKeyPassword;
 
     @Schema(title = "HTTP proxy", description = ProxySupport.LAKEBASE_DESCRIPTION)
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     private ProxyConfiguration proxy;
 
     @NotNull

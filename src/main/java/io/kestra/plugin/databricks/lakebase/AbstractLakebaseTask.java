@@ -120,6 +120,6 @@ public abstract class AbstractLakebaseTask extends Task implements LakebaseConne
     protected Property<String> sslKeyPassword;
 
     @Schema(title = "HTTP proxy", description = ProxySupport.LAKEBASE_DESCRIPTION)
-    @PluginProperty(group = "advanced")
+    @PluginProperty(group = "connection")
     protected ProxyConfiguration proxy;
 }
