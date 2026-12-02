@@ -1,7 +1,9 @@
 package io.kestra.plugin.databricks.lakebase;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -103,6 +105,10 @@ public interface LakebaseConnectionInterface {
     )
     @PluginProperty(group = "connection", secret = true)
     Property<String> getSslKeyPassword();
+
+    @Schema(title = "HTTP proxy", description = ProxySupport.LAKEBASE_DESCRIPTION)
+    @PluginProperty(group = "advanced")
+    ProxyConfiguration getProxy();
 
     enum SslMode {
         DISABLE,

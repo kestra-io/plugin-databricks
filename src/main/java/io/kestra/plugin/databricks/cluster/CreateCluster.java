@@ -47,6 +47,31 @@ import lombok.experimental.SuperBuilder;
                     numWorkers: 1
                     sparkVersion: 13.0.x-scala2.12
                 """
+        ),
+        @Example(
+            title = "Create a Databricks cluster through an authenticated HTTP proxy.",
+            full = true,
+            code = """
+                id: databricks_create_cluster_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: create_cluster
+                    type: io.kestra.plugin.databricks.cluster.CreateCluster
+                    authentication:
+                      token: "{{ secret('DATABRICKS_TOKEN') }}"
+                    host: <your-host>
+                    proxy:
+                      type: HTTP
+                      address: proxy.example.com
+                      port: 3128
+                      username: kestra
+                      password: "{{ secret('PROXY_PASSWORD') }}"
+                    clusterName: kestra-demo
+                    nodeTypeId: n2-highmem-4
+                    numWorkers: 1
+                    sparkVersion: 13.0.x-scala2.12
+                """
         )
     }
 )

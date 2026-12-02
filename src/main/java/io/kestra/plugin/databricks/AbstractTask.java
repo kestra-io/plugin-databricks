@@ -1,8 +1,10 @@
 package io.kestra.plugin.databricks;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
@@ -43,6 +45,10 @@ public abstract class AbstractTask extends Task implements DatabricksConnectionI
             """
     )
     private AuthenticationConfig authentication;
+
+    @Schema(title = "HTTP proxy", description = ProxySupport.SDK_DESCRIPTION)
+    @PluginProperty(group = "advanced")
+    private ProxyConfiguration proxy;
 
     @Builder
     @Getter

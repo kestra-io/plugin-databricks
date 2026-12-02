@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import com.databricks.sdk.service.catalog.ListTablesRequest;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -26,6 +27,7 @@ import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.plugin.databricks.AbstractTask;
 import io.kestra.plugin.databricks.DatabricksConnectionInterface;
 import io.kestra.plugin.databricks.unitycatalog.UnityCatalogUtils;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -98,6 +100,10 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     )
     @PluginProperty(dynamic = true, group = "connection")
     private AbstractTask.AuthenticationConfig authentication;
+
+    @Schema(title = "HTTP proxy", description = ProxySupport.SDK_DESCRIPTION)
+    @PluginProperty(group = "advanced")
+    private ProxyConfiguration proxy;
 
     @Schema(
         title = "Catalog name",

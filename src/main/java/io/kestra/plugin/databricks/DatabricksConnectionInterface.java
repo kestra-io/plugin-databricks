@@ -5,8 +5,10 @@ import com.databricks.sdk.core.ConfigLoader;
 import com.databricks.sdk.core.DatabricksConfig;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 /**
  * Common Databricks connection properties, shared by tasks ({@link AbstractTask}) and triggers.
@@ -19,6 +21,8 @@ public interface DatabricksConnectionInterface {
     Property<String> getConfigFile();
 
     AbstractTask.AuthenticationConfig getAuthentication();
+
+    ProxyConfiguration getProxy();
 
     default WorkspaceClient workspaceClient(RunContext runContext) throws IllegalVariableEvaluationException {
         DatabricksConfig cfg = new DatabricksConfig()
@@ -43,6 +47,9 @@ public interface DatabricksConnectionInterface {
 
         // will use env var for each config that is not set
         ConfigLoader.resolve(cfg);
+
+        // after resolution so the proxied client sees the final config; credential providers reuse cfg.getHttpClient()
+        ProxySupport.applyToSdk(runContext, getProxy(), cfg);
 
         return new WorkspaceClient(cfg);
     }

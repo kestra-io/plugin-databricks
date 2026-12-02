@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -17,6 +18,7 @@ import io.kestra.core.models.triggers.TriggerContext;
 import io.kestra.core.models.triggers.TriggerOutput;
 import io.kestra.core.models.triggers.TriggerService;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -169,6 +171,10 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     )
     @PluginProperty(group = "connection", secret = true)
     private Property<String> sslKeyPassword;
+
+    @Schema(title = "HTTP proxy", description = ProxySupport.LAKEBASE_DESCRIPTION)
+    @PluginProperty(group = "advanced")
+    private ProxyConfiguration proxy;
 
     @NotNull
     @Schema(title = "SQL query to poll", description = "The trigger fires when this query returns at least one row")

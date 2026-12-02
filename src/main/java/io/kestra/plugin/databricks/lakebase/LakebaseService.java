@@ -24,6 +24,7 @@ import com.databricks.sdk.service.postgres.GenerateDatabaseCredentialRequest;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.databricks.utils.ProxySupport;
 
 /**
  * Opens a Lakebase JDBC connection by minting a fresh OAuth database credential per attempt.
@@ -142,6 +143,7 @@ public final class LakebaseService {
             .setClientSecret(renderRequired(runContext, conn.getClientSecret(), "clientSecret"));
 
         ConfigLoader.resolve(cfg);
+        ProxySupport.applyToSdk(runContext, conn.getProxy(), cfg);
         return new WorkspaceClient(cfg);
     }
 
