@@ -128,7 +128,7 @@ class DatabricksSQLCLIRunnerTest {
     @Test
     void existingYamlStillBinds() throws Exception {
         var task = JacksonMapper.ofYaml().readValue("""
-            id: sql
+            id: %s
             type: io.kestra.plugin.databricks.cli.DatabricksSQLCLI
             host: my-host
             token: my-token
@@ -139,7 +139,7 @@ class DatabricksSQLCLIRunnerTest {
               image: custom:1
             outputFiles:
               - out.csv
-            """, DatabricksSQLCLI.class);
+            """.formatted(IdUtils.create()), DatabricksSQLCLI.class);
         var runContext = TestsUtils.mockRunContext(runContextFactory, task, Map.of());
 
         assertThat(modelValidator.isValid(task).isEmpty(), is(true));
