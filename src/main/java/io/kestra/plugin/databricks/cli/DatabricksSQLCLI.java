@@ -165,10 +165,10 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
         return wrapper(runContext, getDatabricksCommand(runContext), rToken).run();
     }
 
-    CommandsWrapper wrapper(RunContext runContext, List<String> databricksCommand, String token) throws Exception {
+    CommandsWrapper wrapper(RunContext runContext, List<String> databricksCommand, String rToken) throws Exception {
         var commandsWrapper = this.commands(runContext);
         var env = new HashMap<>(commandsWrapper.getEnv());
-        env.put("DATABRICKS_TOKEN", token);
+        env.put("DATABRICKS_TOKEN", rToken);
 
         return applyEntrypoint(
             commandsWrapper
