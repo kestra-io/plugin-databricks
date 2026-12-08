@@ -37,7 +37,7 @@ class DatabricksSQLCLIEntrypointTest {
         if (image != null) {
             builder.containerImage(Property.ofValue(image));
         }
-        return builder.build().commands(runContextFactory.of(), List.of("dbsqlcli"), "t", List.of());
+        return builder.build().wrapper(runContextFactory.of(), List.of("dbsqlcli"), "t");
     }
 
     private List<String> entryPointOf(TaskRunner<?> runner, String image) throws Exception {

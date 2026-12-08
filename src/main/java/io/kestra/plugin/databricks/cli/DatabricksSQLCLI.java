@@ -1,18 +1,19 @@
 package io.kestra.plugin.databricks.cli;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import org.slf4j.Logger;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
+import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
-import io.kestra.core.models.tasks.*;
+import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.models.tasks.runners.TaskRunner;
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.scripts.exec.AbstractExecScript;
 import io.kestra.plugin.scripts.exec.scripts.models.DockerOptions;
 import io.kestra.plugin.scripts.exec.scripts.models.ScriptOutput;
 import io.kestra.plugin.scripts.exec.scripts.runners.CommandsWrapper;
@@ -23,10 +24,10 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
-import io.kestra.core.models.annotations.PluginProperty;
 
 @SuperBuilder
-@ToString
+// callSuper = false keeps the inherited env out of toString, it can hold credentials
+@ToString(callSuper = false)
 @EqualsAndHashCode
 @Getter
 @NoArgsConstructor
@@ -79,7 +80,7 @@ import io.kestra.core.models.annotations.PluginProperty;
         Renders connection values and queries, then executes them sequentially; use outputFiles to persist CLI outputs.
         """
 )
-public class DatabricksSQLCLI extends Task implements RunnableTask<ScriptOutput>, NamespaceFilesInterface, InputFilesInterface, OutputFilesInterface {
+public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask<ScriptOutput> {
 
     public static final String DEFAULT_IMAGE = "ghcr.io/kestra-io/databricks-sql-cli";
     static final String ENTRYPOINT_SCRIPT = "/usr/local/bin/kestra-entrypoint.sh";
@@ -108,6 +109,7 @@ public class DatabricksSQLCLI extends Task implements RunnableTask<ScriptOutput>
     )
     @NotNull
     @PluginProperty(secret = true, group = "main")
+    @ToString.Exclude
     private Property<String> token;
 
     @Schema(
@@ -155,45 +157,27 @@ public class DatabricksSQLCLI extends Task implements RunnableTask<ScriptOutput>
     @PluginProperty(group = "deprecated")
     private DockerOptions docker;
 
-    @PluginProperty(group = "source")
-    @Schema(title = "Namespace files", description = "Namespace files to make available to the CLI in the working directory.")
-    private NamespaceFiles namespaceFiles;
-
-    @PluginProperty(group = "source")
-    @Schema(title = "Input files", description = "Files to make available to the CLI in the working directory, as a map of file name to content or a list of paths/URIs.")
-    private Object inputFiles;
-
-    @PluginProperty(group = "destination")
-    @Schema(title = "Output files", description = "List of files produced by the CLI to persist to Kestra internal storage.")
-    private Property<List<String>> outputFiles;
-
     @Override
     public ScriptOutput run(RunContext runContext) throws Exception {
-        Logger logger = runContext.logger();
+        var rToken = runContext.render(this.token).as(String.class)
+            .orElseThrow(() -> new IllegalArgumentException("The `token` property rendered to an empty value, set it to a Databricks personal access token."));
 
-        var renderedOutputFiles = runContext.render(this.outputFiles).asList(String.class);
-
-        String token = runContext.render(this.token).as(String.class).orElseThrow(() -> new IllegalArgumentException("Missing token"));
-
-        List<String> databricksCommand = getDatabricksCommand(runContext);
-
-        return commands(runContext, databricksCommand, token, renderedOutputFiles).run();
+        return wrapper(runContext, getDatabricksCommand(runContext), rToken).run();
     }
 
-    CommandsWrapper commands(RunContext runContext, List<String> databricksCommand, String token, List<String> renderedOutputFiles)
-        throws Exception {
-        var wrapper = new CommandsWrapper(runContext)
-            .withTaskRunner(this.taskRunner)
-            .withDockerOptions(injectDefaults(this.getDocker()))
-            .withContainerImage(runContext.render(this.containerImage).as(String.class).orElseThrow())
-            .withInterpreter(Property.ofValue(List.of("/bin/sh", "-c")))
-            .withCommands(Property.ofValue(databricksCommand))
-            .withEnv(Map.of("DATABRICKS_TOKEN", token))
-            .withNamespaceFiles(namespaceFiles)
-            .withInputFiles(inputFiles)
-            .withOutputFiles(renderedOutputFiles.isEmpty() ? null : renderedOutputFiles);
+    CommandsWrapper wrapper(RunContext runContext, List<String> databricksCommand, String rToken) throws Exception {
+        var commandsWrapper = this.commands(runContext);
+        var env = new HashMap<>(commandsWrapper.getEnv());
+        env.put("DATABRICKS_TOKEN", rToken);
 
-        return applyEntrypoint(wrapper);
+        return applyEntrypoint(
+            commandsWrapper
+                .withEnv(env)
+                .withInterpreter(this.getInterpreter())
+                .withBeforeCommands(this.getBeforeCommands())
+                .withBeforeCommandsWithOptions(true)
+                .withCommands(Property.ofValue(databricksCommand))
+        );
     }
 
     /**
@@ -256,11 +240,8 @@ public class DatabricksSQLCLI extends Task implements RunnableTask<ScriptOutput>
         return commands;
     }
 
-    private DockerOptions injectDefaults(DockerOptions original) {
-        if (original == null) {
-            return null;
-        }
-
+    @Override
+    protected DockerOptions injectDefaults(RunContext runContext, DockerOptions original) {
         var builder = original.toBuilder();
         var image = original.getImage();
         if (image == null) {
