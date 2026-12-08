@@ -78,7 +78,6 @@ import lombok.experimental.SuperBuilder;
     description = """
         Runs SQL statements with dbsqlcli in a container (default `ghcr.io/kestra-io/databricks-sql-cli`).
         Renders connection values and queries, then executes them sequentially; use outputFiles to persist CLI outputs.
-        If `env` also sets `DATABRICKS_TOKEN`, that value is used instead of `token`.
         """
 )
 public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask<ScriptOutput> {
@@ -169,7 +168,7 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
     CommandsWrapper wrapper(RunContext runContext, List<String> databricksCommand, String token) throws Exception {
         var commandsWrapper = this.commands(runContext);
         var env = new HashMap<>(commandsWrapper.getEnv());
-        env.putIfAbsent("DATABRICKS_TOKEN", token);
+        env.put("DATABRICKS_TOKEN", token);
 
         return applyEntrypoint(
             commandsWrapper

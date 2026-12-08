@@ -18,6 +18,7 @@ import io.kestra.core.models.tasks.runners.TaskCommands;
 import io.kestra.core.models.tasks.runners.TaskRunner;
 import io.kestra.core.models.tasks.runners.TaskRunnerDetailResult;
 import io.kestra.core.models.tasks.runners.TaskRunnerResult;
+import io.kestra.core.models.validations.ModelValidator;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.serializers.JacksonMapper;
@@ -46,6 +47,9 @@ class DatabricksSQLCLIRunnerTest {
 
     @Inject
     private RunContextFactory runContextFactory;
+
+    @Inject
+    private ModelValidator modelValidator;
 
     @Test
     void namespaceFilesIsReadFromYaml() throws Exception {
@@ -123,7 +127,14 @@ class DatabricksSQLCLIRunnerTest {
 
     @Test
     void existingYamlStillBinds() throws Exception {
-        var task = JacksonMapper.ofYaml().readValue(TASK + """
+        var task = JacksonMapper.ofYaml().readValue("""
+            id: sql
+            type: io.kestra.plugin.databricks.cli.DatabricksSQLCLI
+            host: my-host
+            token: my-token
+            httpPath: /sql/1.0/warehouses/abc
+            commands:
+              - SELECT 1
             docker:
               image: custom:1
             outputFiles:
@@ -131,6 +142,7 @@ class DatabricksSQLCLIRunnerTest {
             """, DatabricksSQLCLI.class);
         var runContext = TestsUtils.mockRunContext(runContextFactory, task, Map.of());
 
+        assertThat(modelValidator.isValid(task).isEmpty(), is(true));
         assertThat(task.getDocker().getImage(), is("custom:1"));
         assertThat(runContext.render(task.getOutputFiles()).asList(String.class), is(List.of("out.csv")));
     }
@@ -143,10 +155,10 @@ class DatabricksSQLCLIRunnerTest {
     }
 
     @Test
-    void tokenInEnvOverridesTheTokenProperty() throws Exception {
-        var args = runWithFakeCli(processTask().env(Property.ofValue(Map.of("DATABRICKS_TOKEN", "from-env"))), "from-env");
+    void tokenPropertyWinsOverEnv() throws Exception {
+        var args = runWithFakeCli(processTask().env(Property.ofValue(Map.of("DATABRICKS_TOKEN", "from-env"))), "my-token");
 
-        assertThat(args, not(hasItem("my-token")));
+        assertThat(args, not(hasItem("from-env")));
     }
 
     @Test
