@@ -13,6 +13,7 @@ import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.InputFilesInterface;
 import io.kestra.core.models.tasks.NamespaceFiles;
+import io.kestra.core.models.tasks.RunnableTaskException;
 import io.kestra.core.models.tasks.runners.TaskCommands;
 import io.kestra.core.models.tasks.runners.TaskRunner;
 import io.kestra.core.models.tasks.runners.TaskRunnerDetailResult;
@@ -22,11 +23,13 @@ import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.serializers.JacksonMapper;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
+import io.kestra.plugin.core.runner.Process;
 
 import jakarta.inject.Inject;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // DatabricksSQLCLITest is disabled as a whole when no Databricks credentials are set, hence a separate class.
 @KestraTest
@@ -116,6 +119,74 @@ class DatabricksSQLCLIRunnerTest {
         task.run(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
 
         assertThat(runner.containerImage, is("my-registry/databricks-sql-cli:1.0"));
+    }
+
+    @Test
+    void existingYamlStillBinds() throws Exception {
+        var task = JacksonMapper.ofYaml().readValue(TASK + """
+            docker:
+              image: custom:1
+            outputFiles:
+              - out.csv
+            """, DatabricksSQLCLI.class);
+        var runContext = TestsUtils.mockRunContext(runContextFactory, task, Map.of());
+
+        assertThat(task.getDocker().getImage(), is("custom:1"));
+        assertThat(runContext.render(task.getOutputFiles()).asList(String.class), is(List.of("out.csv")));
+    }
+
+    @Test
+    void beforeCommandsRunBeforeTheSqlCli() throws Exception {
+        var args = runWithFakeCli(processTask(), "my-token");
+
+        assertThat(args, hasItems("--hostname", "my-host", "--access-token", "my-token", "-e", "SELECT 1"));
+    }
+
+    @Test
+    void tokenInEnvOverridesTheTokenProperty() throws Exception {
+        var args = runWithFakeCli(processTask().env(Property.ofValue(Map.of("DATABRICKS_TOKEN", "from-env"))), "from-env");
+
+        assertThat(args, not(hasItem("my-token")));
+    }
+
+    @Test
+    void failingBeforeCommandStopsTheRunBeforeTheSqlCli() throws Exception {
+        // without set -e the next line defines a no-op dbsqlcli and the run succeeds
+        var task = processTask().beforeCommands(Property.ofValue(List.of("false", "dbsqlcli() { :; }"))).build();
+        var runContext = TestsUtils.mockRunContext(runContextFactory, task, Map.of());
+
+        var error = assertThrows(RunnableTaskException.class, () -> task.run(runContext));
+
+        assertThat(error.getMessage(), containsString("exit code 1"));
+    }
+
+    @Test
+    void toStringDoesNotExposeTheTokenOrEnv() {
+        var task = task(new RecordingTaskRunner())
+            .env(Property.ofValue(Map.of("HTTPS_PROXY", "http://user:env-secret@proxy")))
+            .build();
+
+        assertThat(task.toString(), allOf(not(containsString("my-token")), not(containsString("env-secret"))));
+    }
+
+    private List<String> runWithFakeCli(DatabricksSQLCLI.DatabricksSQLCLIBuilder<?, ?> builder, String expectedToken) throws Exception {
+        var task = builder
+            .beforeCommands(Property.ofValue(List.of("dbsqlcli() { printf '%s\\n' \"$@\" > args.txt; }")))
+            .outputFiles(Property.ofValue(List.of("args.txt")))
+            .build();
+        var runContext = TestsUtils.mockRunContext(runContextFactory, task, Map.of());
+
+        var output = task.run(runContext);
+
+        try (var args = runContext.storage().getFile(output.getOutputFiles().get("args.txt"))) {
+            var lines = new String(args.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+            assertThat(lines, hasItem(expectedToken));
+            return lines;
+        }
+    }
+
+    private static DatabricksSQLCLI.DatabricksSQLCLIBuilder<?, ?> processTask() {
+        return task(null).taskRunner(Process.instance());
     }
 
     private static DatabricksSQLCLI.DatabricksSQLCLIBuilder<?, ?> task(RecordingTaskRunner runner) {
