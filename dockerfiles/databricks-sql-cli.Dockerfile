@@ -29,6 +29,11 @@ RUN SP=/usr/local/lib/python3.11/site-packages \
     && rm -rf "$SP"/setuptools "$SP"/setuptools-*.dist-info "$SP"/pkg_resources "$SP"/_distutils_hack "$SP"/distutils-precedence.pth \
         "$SP"/wheel "$SP"/wheel-*.dist-info /usr/local/bin/wheel \
         /usr/local/lib/python3.11/ensurepip/_bundled/setuptools-*.whl /usr/local/lib/python3.11/ensurepip/_bundled/wheel-*.whl
+# Same overlay issue for pip: the build stage upgraded pip, but the base image's older pip-*.dist-info survives the COPY and is reported
+# by scanners. Keep only the dist-info of the installed pip. The ensurepip bundled wheel stays: `python -m venv` needs it.
+RUN SP=/usr/local/lib/python3.11/site-packages \
+    && PIPV=$(python -c "import pip; print(pip.__version__)") \
+    && find "$SP" -maxdepth 1 -name 'pip-*.dist-info' ! -name "pip-$PIPV.dist-info" -exec rm -rf {} +
 # Unprivileged user (fixed UID/GID 1000) with a writable HOME. The container itself starts as root
 # and databricks-sql-cli-entrypoint.sh drops to this user: Kestra creates the task working directory as root.
 RUN groupadd --gid 1000 kestra \
