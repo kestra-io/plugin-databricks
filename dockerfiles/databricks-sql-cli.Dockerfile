@@ -9,7 +9,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # The CLI lives in its own venv, so the final image only copies /opt/venv and never overlays the base image's /usr/local.
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
-# From here on, pip / python resolve to the venv
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 # databricks-sql-cli pins pandas 1.3.4, which builds from source on 3.11 and needs pkg_resources (dropped in newer setuptools)
 # pyarrow 26+ requires numpy 2, while the CLI pins numpy 1.23.4 (pyarrow doesn't declare numpy, so pip check can't see it)
@@ -18,10 +17,10 @@ RUN echo "setuptools<81" > /tmp/build-constraints.txt && PIP_CONSTRAINT=/tmp/bui
 # upstream is unmaintained), so override the three pins after the CLI install. The CLI and the connector only use stable APIs of
 # these packages; the smoke tests of the publish workflow exercise them. Revert an override if it breaks the CLI.
 RUN pip install --no-cache-dir "sqlparse>=0.6.0" "thrift>=0.24.0" "oauthlib>=4.0.1"
-# pip check now reports exactly the three overridden pins above: tolerate those conflicts and still fail on any other one.
-RUN ! pip check | grep -v -E "^No broken requirements found\.$" | grep -v -E " has requirement (sqlparse|thrift|oauthlib)[^,]*(,[^,]*)*, but you have (sqlparse|thrift|oauthlib) "
 # setuptools / wheel were only needed to build pandas. A plain uninstall works as nothing is overlaid; nothing imports pkg_resources at runtime
 RUN pip uninstall -y setuptools wheel
+# pip check runs on the final venv and reports exactly the three overridden pins above: tolerate those conflicts and still fail on any other one.
+RUN ! pip check | grep -v -E "^No broken requirements found\.$" | grep -v -E " has requirement (sqlparse|thrift|oauthlib)[^,]*(,[^,]*)*, but you have (sqlparse|thrift|oauthlib) "
 
 FROM python:3.11-slim-trixie
 LABEL org.opencontainers.image.source=https://github.com/kestra-io/plugin-databricks
@@ -29,9 +28,7 @@ LABEL org.opencontainers.image.description="Image with the latest databricks-sql
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 COPY --from=build /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
-# The base image ships its own pip, setuptools and wheel in /usr/local: upgrade pip and drop setuptools / wheel (only needed to build
-# pandas in the build stage). Use the base interpreter explicitly: `pip` now resolves to the venv. The wheels bundled in
-# ensurepip/_bundled are kept on purpose, `python -m venv` needs them.
+# Base pip upgraded, setuptools/wheel removed; ensurepip/_bundled kept, `python -m venv` needs it
 RUN /usr/local/bin/python -m pip install --no-cache-dir --upgrade pip \
     && /usr/local/bin/python -m pip uninstall -y setuptools wheel
 # Unprivileged user (fixed UID/GID 1000) with a writable HOME. The container itself starts as root
