@@ -25,13 +25,11 @@ COPY --from=build /usr/local /usr/local
 # setuptools (and the wheel / jaraco.context it vendors) is only needed to build pandas (build stage). The python base image also ships
 # its own copy, plus the wheels bundled in ensurepip: remove them all from the final image. Nothing in the CLI imports pkg_resources at runtime.
 # (rm rather than pip uninstall: COPY overlays the build stage's site-packages on the base image's, so the dist-info can be mixed)
+# Drop the base image's stale pip-*.dist-info left by the COPY overlay; scanners report it
 RUN SP=/usr/local/lib/python3.11/site-packages \
     && rm -rf "$SP"/setuptools "$SP"/setuptools-*.dist-info "$SP"/pkg_resources "$SP"/_distutils_hack "$SP"/distutils-precedence.pth \
         "$SP"/wheel "$SP"/wheel-*.dist-info /usr/local/bin/wheel \
-        /usr/local/lib/python3.11/ensurepip/_bundled/setuptools-*.whl /usr/local/lib/python3.11/ensurepip/_bundled/wheel-*.whl
-# Same overlay issue for pip: the build stage upgraded pip, but the base image's older pip-*.dist-info survives the COPY and is reported
-# by scanners. Keep only the dist-info of the installed pip. The ensurepip bundled wheel stays: `python -m venv` needs it.
-RUN SP=/usr/local/lib/python3.11/site-packages \
+        /usr/local/lib/python3.11/ensurepip/_bundled/setuptools-*.whl /usr/local/lib/python3.11/ensurepip/_bundled/wheel-*.whl \
     && PIPV=$(python -c "import pip; print(pip.__version__)") \
     && find "$SP" -maxdepth 1 -name 'pip-*.dist-info' ! -name "pip-$PIPV.dist-info" -exec rm -rf {} +
 # Unprivileged user (fixed UID/GID 1000) with a writable HOME. The container itself starts as root
