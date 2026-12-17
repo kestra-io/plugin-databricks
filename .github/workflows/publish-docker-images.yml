@@ -115,6 +115,21 @@ jobs:
           assert list(parseutils.extract_tables('select * from a.b')) == [('a', 'b', None)]
           "
           if docker run --rm "$IMAGE_URL" python -c "import setuptools" 2>/dev/null; then echo "setuptools must not ship in the image"; exit 1; fi
+          if docker run --rm "$IMAGE_URL" /usr/local/bin/python -c "import setuptools" 2>/dev/null; then echo "setuptools must not ship in the base python"; exit 1; fi
+          # the CLI resolves to its venv, also as the default user through the entrypoint
+          CLI="$(docker run --rm "$IMAGE_URL" sh -c 'command -v dbsqlcli')"
+          if [ "$CLI" != "/opt/venv/bin/dbsqlcli" ]; then echo "dbsqlcli must resolve to /opt/venv/bin/dbsqlcli, got '$CLI'"; exit 1; fi
+          # python -m venv needs the ensurepip wheels
+          docker run --rm "$IMAGE_URL" sh -c 'python -m venv /tmp/v && /tmp/v/bin/python -m pip --version'
+          # pip install in beforeCommands runs as UID 1000 and installs into the venv
+          PIP_INSTALL="$(docker run --rm "$IMAGE_URL" sh -c 'pip install -q --no-cache-dir --no-deps iniconfig >&2 && echo "$(id -u) $(python -c "import iniconfig; print(iniconfig.__file__)")"')"
+          case "$PIP_INSTALL" in "1000 /opt/venv/"*) ;; *) echo "pip install as UID 1000 must install into /opt/venv, got '$PIP_INSTALL'"; exit 1;; esac
+          for SP in /usr/local/lib/python3.11/site-packages /opt/venv/lib/python3.11/site-packages; do
+            PIP_COUNT="$(docker run --rm "$IMAGE_URL" sh -c "ls -d $SP/pip-*.dist-info | wc -l")"
+            if [ "$PIP_COUNT" != "1" ]; then echo "expected 1 pip dist-info in $SP, got $PIP_COUNT"; exit 1; fi
+            STALE_COUNT="$(docker run --rm "$IMAGE_URL" sh -c "ls -d $SP/setuptools-*.dist-info $SP/wheel-*.dist-info 2>/dev/null | wc -l")"
+            if [ "$STALE_COUNT" != "0" ]; then echo "expected 0 setuptools/wheel dist-info in $SP, got $STALE_COUNT"; exit 1; fi
+          done
 
       - name: Build and push Docker image
         if: github.event_name == 'push'
