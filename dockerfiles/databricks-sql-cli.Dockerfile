@@ -26,7 +26,8 @@ FROM python:3.11-slim-trixie
 LABEL org.opencontainers.image.source=https://github.com/kestra-io/plugin-databricks
 LABEL org.opencontainers.image.description="Image with the latest databricks-sql-cli package"
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
-COPY --from=build /opt/venv /opt/venv
+# Owned by UID 1000 (the user the entrypoint drops to), so `pip install` in beforeCommands keeps working
+COPY --from=build --chown=1000:1000 /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 # Base pip upgraded, setuptools/wheel removed; ensurepip/_bundled kept, `python -m venv` needs it
 RUN /usr/local/bin/python -m pip install --no-cache-dir --upgrade pip \
