@@ -45,14 +45,16 @@ class DatabricksSQLCLIQuotingTest {
             .options(Property.ofValue(Map.of("--output", optionValue)))
             .build();
 
+        // the token is expanded from the env by the shell: set it so the test does not depend on the machine env
         var commands = task.getDatabricksCommand(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
         assertThat(commands.size(), is(1));
         var script = "printf '%s\\n'" + commands.getFirst().substring("dbsqlcli".length());
 
-        var process = new ProcessBuilder("/bin/sh", "-c", script)
+        var processBuilder = new ProcessBuilder("/bin/sh", "-c", script)
             .redirectErrorStream(true)
-            .directory(tempDir.toFile())
-            .start();
+            .directory(tempDir.toFile());
+        processBuilder.environment().put("DATABRICKS_TOKEN", "env-token");
+        var process = processBuilder.start();
         process.getOutputStream().close();
         var output = new String(process.getInputStream().readAllBytes());
         assertThat(process.waitFor(30, TimeUnit.SECONDS), is(true));
@@ -64,7 +66,7 @@ class DatabricksSQLCLIQuotingTest {
                 "--hostname",
                 "host.example.com; touch " + marker,
                 "--access-token",
-                "",
+                "env-token",
                 "--http-path",
                 "/sql/1.0/$(touch " + marker + ")",
                 "-e",

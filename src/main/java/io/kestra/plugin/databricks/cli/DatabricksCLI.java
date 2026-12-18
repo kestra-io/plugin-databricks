@@ -68,8 +68,10 @@ import lombok.experimental.SuperBuilder;
                     type: io.kestra.plugin.databricks.cli.DatabricksCLI
                     databricksToken: "{{ secret('DATABRICKS_TOKEN') }}"
                     databricksHost: "https://<your-instance>.cloud.databricks.com"
+                    env:
+                      JOB_ID: "{{ inputs.jobId }}"
                     commands:
-                      - databricks jobs run-now {{ inputs.jobId }} > files.txt
+                      - databricks jobs run-now "$JOB_ID" > files.txt
                 """
         ),
         @Example(

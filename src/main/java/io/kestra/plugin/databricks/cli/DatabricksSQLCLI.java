@@ -122,7 +122,7 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
 
     @Schema(
         title = "SQL commands",
-        description = "One or more SQL statements rendered then executed in order with dbsqlcli"
+        description = "One or more SQL statements rendered then executed in order with dbsqlcli. Each statement is passed to the CLI as a single literal argument: there is no `$VAR` expansion from the task env, no backslash unescaping and no `$(...)` or backtick substitution."
     )
     @NotNull
     @PluginProperty(group = "main")
