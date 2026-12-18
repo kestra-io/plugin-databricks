@@ -122,7 +122,11 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
 
     @Schema(
         title = "SQL commands",
-        description = "One or more SQL statements rendered then executed in order with dbsqlcli"
+        description = """
+            One or more SQL statements rendered then executed in order with dbsqlcli. \
+            Each statement is passed to the CLI as a single literal argument: there is no `$VAR` expansion \
+            from the task env, no backslash unescaping and no `$(...)` or backtick substitution.
+            """
     )
     @NotNull
     @PluginProperty(group = "main")
@@ -130,7 +134,10 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
 
     @Schema(
         title = "Additional CLI options",
-        description = "Map of extra dbsqlcli flags appended to the command, e.g. `--output json`"
+        description = """
+            Map of extra dbsqlcli flags appended to the command, one flag per key and its value in the map value, \
+            e.g. `--output: json`. A key containing spaces, e.g. `--output json`, is split into separate arguments. Keys and values are passed as literal arguments, never interpreted by the shell.
+            """
     )
     @PluginProperty(group = "advanced")
     private Property<Map<String, String>> options;
@@ -213,26 +220,26 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
         StringBuilder commandBuilder = new StringBuilder("dbsqlcli");
 
         String host = runContext.render(this.host).as(String.class).orElseThrow(() -> new IllegalArgumentException("Missing host"));
-        commandBuilder.append(" --hostname ").append(host);
+        commandBuilder.append(" --hostname ").append(ShellQuote.quote(host));
 
-        commandBuilder.append(" --access-token $DATABRICKS_TOKEN");
+        commandBuilder.append(" --access-token \"$DATABRICKS_TOKEN\"");
 
         String httpPath = runContext.render(this.httpPath).as(String.class).orElseThrow(() -> new IllegalArgumentException("Missing http-path"));
-        commandBuilder.append(" --http-path ").append(httpPath);
+        commandBuilder.append(" --http-path ").append(ShellQuote.quote(httpPath));
 
         List<String> renderedQueries = runContext.render(this.commands).asList(String.class);
 
         for (String query : renderedQueries) {
-            commandBuilder.append(" -e \"").append(query.replace("\"", "\\\"")).append("\"");
+            commandBuilder.append(" -e ").append(ShellQuote.quote(query));
         }
 
         Map<String, String> renderedCliOptions = runContext.render(this.options).asMap(String.class, String.class);
 
         renderedCliOptions.forEach((key, value) ->
         {
-            commandBuilder.append(" ").append(key);
+            commandBuilder.append(" ").append(ShellQuote.quoteWords(key));
             if (value != null && !value.isBlank()) {
-                commandBuilder.append(" ").append(value);
+                commandBuilder.append(" ").append(ShellQuote.quote(value));
             }
         });
 

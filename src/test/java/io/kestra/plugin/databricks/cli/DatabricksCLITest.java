@@ -49,58 +49,58 @@ public class DatabricksCLITest {
     }
 
     @Test
-    void buildEnvPrefix_patOnly() {
+    void buildAuthEnv_patOnly() {
         var task = DatabricksCLI.builder()
             .id(IdUtils.create())
             .type(DatabricksCLI.class.getName())
             .build();
 
-        var prefix = task.buildEnvPrefix("https://host.databricks.com", "my-token", null, null);
+        var env = task.buildAuthEnv("https://host.databricks.com", "my-token", null, null);
 
-        assertThat(prefix, containsString("DATABRICKS_TOKEN=my-token"));
-        assertThat(prefix, containsString("DATABRICKS_HOST=https://host.databricks.com"));
-        assertThat(prefix, not(containsString("DATABRICKS_CLIENT_ID")));
-        assertThat(prefix, not(containsString("DATABRICKS_CLIENT_SECRET")));
+        assertThat(env, hasEntry("DATABRICKS_TOKEN", "my-token"));
+        assertThat(env, hasEntry("DATABRICKS_HOST", "https://host.databricks.com"));
+        assertThat(env, not(hasKey("DATABRICKS_CLIENT_ID")));
+        assertThat(env, not(hasKey("DATABRICKS_CLIENT_SECRET")));
     }
 
     @Test
-    void buildEnvPrefix_oauthM2m() {
+    void buildAuthEnv_oauthM2m() {
         var task = DatabricksCLI.builder()
             .id(IdUtils.create())
             .type(DatabricksCLI.class.getName())
             .build();
 
-        var prefix = task.buildEnvPrefix("https://host.databricks.com", null, "client-id", "client-secret");
+        var env = task.buildAuthEnv("https://host.databricks.com", null, "client-id", "client-secret");
 
-        assertThat(prefix, containsString("DATABRICKS_CLIENT_ID=client-id"));
-        assertThat(prefix, containsString("DATABRICKS_CLIENT_SECRET=client-secret"));
-        assertThat(prefix, containsString("DATABRICKS_HOST=https://host.databricks.com"));
-        assertThat(prefix, not(containsString("DATABRICKS_TOKEN")));
+        assertThat(env, hasEntry("DATABRICKS_CLIENT_ID", "client-id"));
+        assertThat(env, hasEntry("DATABRICKS_CLIENT_SECRET", "client-secret"));
+        assertThat(env, hasEntry("DATABRICKS_HOST", "https://host.databricks.com"));
+        assertThat(env, not(hasKey("DATABRICKS_TOKEN")));
     }
 
     @Test
-    void buildEnvPrefix_tokenTakesPrecedenceOverOauth() {
+    void buildAuthEnv_tokenTakesPrecedenceOverOauth() {
         var task = DatabricksCLI.builder()
             .id(IdUtils.create())
             .type(DatabricksCLI.class.getName())
             .build();
 
-        var prefix = task.buildEnvPrefix("https://host.databricks.com", "my-token", "client-id", "client-secret");
+        var env = task.buildAuthEnv("https://host.databricks.com", "my-token", "client-id", "client-secret");
 
-        assertThat(prefix, containsString("DATABRICKS_TOKEN=my-token"));
-        assertThat(prefix, not(containsString("DATABRICKS_CLIENT_ID")));
-        assertThat(prefix, not(containsString("DATABRICKS_CLIENT_SECRET")));
+        assertThat(env, hasEntry("DATABRICKS_TOKEN", "my-token"));
+        assertThat(env, not(hasKey("DATABRICKS_CLIENT_ID")));
+        assertThat(env, not(hasKey("DATABRICKS_CLIENT_SECRET")));
     }
 
     @Test
-    void buildEnvPrefix_neitherThrows() {
+    void buildAuthEnv_neitherThrows() {
         var task = DatabricksCLI.builder()
             .id(IdUtils.create())
             .type(DatabricksCLI.class.getName())
             .build();
 
         assertThrows(IllegalArgumentException.class,
-            () -> task.buildEnvPrefix("https://host.databricks.com", null, null, null));
+            () -> task.buildAuthEnv("https://host.databricks.com", null, null, null));
     }
 
     protected static boolean canNotBeEnabled() {
