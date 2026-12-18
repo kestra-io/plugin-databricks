@@ -1,6 +1,8 @@
 package io.kestra.plugin.databricks.cli;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
 import io.kestra.core.models.annotations.Example;
@@ -150,28 +152,27 @@ public class DatabricksCLI extends AbstractExecScript implements RunnableTask<Sc
         var rClientId = runContext.render(clientId).as(String.class).orElse(null);
         var rClientSecret = runContext.render(clientSecret).as(String.class).orElse(null);
 
-        var envPrefix = buildEnvPrefix(rHost, rToken, rClientId, rClientSecret);
+        // Credentials go through the task env, never into the shell command string (CWE-78, and keeps secrets out of it).
+        var authEnv = buildAuthEnv(rHost, rToken, rClientId, rClientSecret);
+        var commandsWrapper = this.commands(runContext);
+        var env = new HashMap<>(commandsWrapper.getEnv());
+        env.putAll(authEnv);
 
-        var envCommands = runContext.render(commands)
-            .asList(String.class)
-            .stream()
-            .map(cmd -> envPrefix + " " + cmd)
-            .toList();
-
-        return this.commands(runContext)
+        return commandsWrapper
+            .withEnv(env)
             .withInterpreter(this.interpreter)
             .withBeforeCommands(beforeCommands)
             .withBeforeCommandsWithOptions(true)
-            .withCommands(Property.ofValue(envCommands))
+            .withCommands(commands)
             .withTargetOS(rOs)
             .run();
     }
 
-    String buildEnvPrefix(String host, String token, String clientId, String clientSecret) {
+    Map<String, String> buildAuthEnv(String host, String token, String clientId, String clientSecret) {
         if (token != null) {
-            return String.format("DATABRICKS_HOST=%s DATABRICKS_TOKEN=%s", host, token);
+            return Map.of("DATABRICKS_HOST", host, "DATABRICKS_TOKEN", token);
         } else if (clientId != null && clientSecret != null) {
-            return String.format("DATABRICKS_HOST=%s DATABRICKS_CLIENT_ID=%s DATABRICKS_CLIENT_SECRET=%s", host, clientId, clientSecret);
+            return Map.of("DATABRICKS_HOST", host, "DATABRICKS_CLIENT_ID", clientId, "DATABRICKS_CLIENT_SECRET", clientSecret);
         }
         throw new IllegalArgumentException(
             "DatabricksCLI requires authentication: set `databricksToken` (PAT) or both `clientId` and `clientSecret` (OAuth M2M).");
