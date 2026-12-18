@@ -136,7 +136,7 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
         title = "Additional CLI options",
         description = """
             Map of extra dbsqlcli flags appended to the command, one flag per key and its value in the map value, \
-            e.g. `--output: json`. Keys and values are passed as literal arguments, never interpreted by the shell.
+            e.g. `--output: json`. A key containing spaces, e.g. `--output json`, is split into separate arguments. Keys and values are passed as literal arguments, never interpreted by the shell.
             """
     )
     @PluginProperty(group = "advanced")
@@ -237,7 +237,7 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
 
         renderedCliOptions.forEach((key, value) ->
         {
-            commandBuilder.append(" ").append(ShellQuote.quote(key));
+            commandBuilder.append(" ").append(ShellQuote.quoteWords(key));
             if (value != null && !value.isBlank()) {
                 commandBuilder.append(" ").append(ShellQuote.quote(value));
             }

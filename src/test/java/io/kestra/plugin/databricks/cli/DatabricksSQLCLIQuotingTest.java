@@ -83,4 +83,47 @@ class DatabricksSQLCLIQuotingTest {
     void quoteEscapesSingleQuotes() {
         assertThat(ShellQuote.quote("it's"), is("'it'\\''s'"));
     }
+
+    @Test
+    void optionKeyIsSplitByWordAndStaysLiteral() throws Exception {
+        var marker = tempDir.resolve("pwned");
+        var task = DatabricksSQLCLI.builder()
+            .id(IdUtils.create())
+            .type(DatabricksSQLCLI.class.getName())
+            .host(Property.ofValue("h"))
+            .token(Property.ofValue("tok"))
+            .httpPath(Property.ofValue("/p"))
+            .commands(Property.ofValue(List.of("SELECT 1")))
+            .options(Property.ofValue(Map.of("--output json", "")))
+            .build();
+        var commands = task.getDatabricksCommand(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
+        var output = run("printf '%s\\n'" + commands.getFirst().substring("dbsqlcli".length()));
+        var lines = output.lines().toList();
+        assertThat(lines.subList(lines.size() - 2, lines.size()), contains("--output", "json"));
+
+        var injected = DatabricksSQLCLI.builder()
+            .id(IdUtils.create())
+            .type(DatabricksSQLCLI.class.getName())
+            .host(Property.ofValue("h"))
+            .token(Property.ofValue("tok"))
+            .httpPath(Property.ofValue("/p"))
+            .commands(Property.ofValue(List.of("SELECT 1")))
+            .options(Property.ofValue(Map.of("--x; touch " + marker + " $(touch " + marker + ")", "")))
+            .build();
+        var injectedCommands = injected.getDatabricksCommand(TestsUtils.mockRunContext(runContextFactory, injected, Map.of()));
+        run("printf '%s\\n'" + injectedCommands.getFirst().substring("dbsqlcli".length()));
+        assertThat(Files.exists(marker), is(false));
+    }
+
+    private String run(String script) throws Exception {
+        var processBuilder = new ProcessBuilder("/bin/sh", "-c", script)
+            .redirectErrorStream(true)
+            .directory(tempDir.toFile());
+        processBuilder.environment().put("DATABRICKS_TOKEN", "env-token");
+        var process = processBuilder.start();
+        process.getOutputStream().close();
+        var output = new String(process.getInputStream().readAllBytes());
+        assertThat(process.waitFor(30, TimeUnit.SECONDS), is(true));
+        return output;
+    }
 }
