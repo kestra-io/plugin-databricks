@@ -11,9 +11,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
+import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
-import io.kestra.core.runners.RunContextFactory;
 
 import jakarta.inject.Inject;
 
@@ -45,7 +45,6 @@ class DatabricksSQLCLIQuotingTest {
             .options(Property.ofValue(Map.of("--output", optionValue)))
             .build();
 
-        // the token is expanded from the env by the shell: set it so the test does not depend on the machine env
         var commands = task.getDatabricksCommand(TestsUtils.mockRunContext(runContextFactory, task, Map.of()));
         assertThat(commands.size(), is(1));
         var script = "printf '%s\\n'" + commands.getFirst().substring("dbsqlcli".length());
@@ -53,6 +52,7 @@ class DatabricksSQLCLIQuotingTest {
         var processBuilder = new ProcessBuilder("/bin/sh", "-c", script)
             .redirectErrorStream(true)
             .directory(tempDir.toFile());
+        // the token is expanded from the env by the shell: set it so the test does not depend on the machine env
         processBuilder.environment().put("DATABRICKS_TOKEN", "env-token");
         var process = processBuilder.start();
         process.getOutputStream().close();

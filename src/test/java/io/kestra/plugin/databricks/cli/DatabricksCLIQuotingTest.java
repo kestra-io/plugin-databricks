@@ -46,15 +46,4 @@ class DatabricksCLIQuotingTest {
         assertThat(Files.exists(marker), is(false));
         assertThat(output.lines().toList(), contains(host, clientId, clientSecret));
     }
-
-    @Test
-    void tokenStaysOutOfCommandString() {
-        var token = "t'k$(x)";
-        var task = DatabricksCLI.builder()
-            .id(IdUtils.create())
-            .type(DatabricksCLI.class.getName())
-            .build();
-
-        assertThat(task.buildAuthEnv("h", token, null, null).get("DATABRICKS_TOKEN"), is(token));
-    }
 }

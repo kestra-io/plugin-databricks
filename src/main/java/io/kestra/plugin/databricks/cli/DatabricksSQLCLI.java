@@ -122,7 +122,11 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
 
     @Schema(
         title = "SQL commands",
-        description = "One or more SQL statements rendered then executed in order with dbsqlcli. Each statement is passed to the CLI as a single literal argument: there is no `$VAR` expansion from the task env, no backslash unescaping and no `$(...)` or backtick substitution."
+        description = """
+            One or more SQL statements rendered then executed in order with dbsqlcli. \
+            Each statement is passed to the CLI as a single literal argument: there is no `$VAR` expansion \
+            from the task env, no backslash unescaping and no `$(...)` or backtick substitution.
+            """
     )
     @NotNull
     @PluginProperty(group = "main")
@@ -130,7 +134,10 @@ public class DatabricksSQLCLI extends AbstractExecScript implements RunnableTask
 
     @Schema(
         title = "Additional CLI options",
-        description = "Map of extra dbsqlcli flags appended to the command, one flag per key and its value in the map value, e.g. `--output: json`. Keys and values are passed as literal arguments, never interpreted by the shell."
+        description = """
+            Map of extra dbsqlcli flags appended to the command, one flag per key and its value in the map value, \
+            e.g. `--output: json`. Keys and values are passed as literal arguments, never interpreted by the shell.
+            """
     )
     @PluginProperty(group = "advanced")
     private Property<Map<String, String>> options;
