@@ -18,7 +18,7 @@ on:
       - dockerfiles/*
 
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -72,7 +72,7 @@ jobs:
           IMAGE=$(basename "$DOCKERFILE" .Dockerfile)
           echo "image=$IMAGE" >> $GITHUB_OUTPUT
           echo "image_url=ghcr.io/kestra-io/$IMAGE:latest" >> $GITHUB_OUTPUT
-          echo "dated_url=ghcr.io/kestra-io/$IMAGE:$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "dated_url=ghcr.io/kestra-io/$IMAGE:$(date -u +%Y-%m-%d)-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
           echo "file=$DOCKERFILE" >> $GITHUB_OUTPUT
 
       - name: Build Docker image for smoke test
